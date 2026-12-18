@@ -1,0 +1,69 @@
+name: hcmguard
+description: SAP HCM checks for ABAP code in abapGit repositories, with annotations and SARIF for code scanning
+author: hcmguard.com.tr
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Folder, .abap/.txt files or .zip to scan
+    default: .
+  fail-on:
+    description: Fail the job on findings of this level or worse (critical, high, medium, info, none)
+    default: critical
+  baseline:
+    description: Baseline file; findings in it are hidden
+    default: ''
+  profile:
+    description: Rule profile JSON from hcmguard.com.tr/en/rule-profile
+    default: ''
+  lang:
+    description: Language of the findings (en, tr or de)
+    default: en
+  annotations:
+    description: Show findings as annotations on the changed files (true or false)
+    default: 'true'
+  sarif:
+    description: Path of the SARIF file to write; empty for none
+    default: hcmguard.sarif
+
+outputs:
+  sarif:
+    description: Path of the SARIF file, when one was written
+    value: ${{ steps.scan.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download hcmguard
+      shell: bash
+      run: curl -sSfL https://hcmguard.com.tr/hcmguard.mjs -o "$RUNNER_TEMP/hcmguard.mjs"
+
+    # Inputs go through environment variables, never straight into the script (no script injection).
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        HCMG_PATH: ${{ inputs.path }}
+        HCMG_FAIL_ON: ${{ inputs.fail-on }}
+        HCMG_BASELINE: ${{ inputs.baseline }}
+        HCMG_PROFILE: ${{ inputs.profile }}
+        HCMG_LANG: ${{ inputs.lang }}
+        HCMG_ANNOTATIONS: ${{ inputs.annotations }}
+        HCMG_SARIF: ${{ inputs.sarif }}
+      run: |
+        set -euo pipefail
+        args=("$HCMG_PATH" --lang "$HCMG_LANG")
+        [ -n "$HCMG_BASELINE" ] && args+=(--baseline "$HCMG_BASELINE")
+        [ -n "$HCMG_PROFILE" ] && args+=(--profile "$HCMG_PROFILE")
+        cli="$RUNNER_TEMP/hcmguard.mjs"
+        if [ "$HCMG_ANNOTATIONS" = "true" ]; then
+          node "$cli" "${args[@]}" --format github --fail-on none --quiet
+        fi
+        if [ -n "$HCMG_SARIF" ]; then
+          echo "sarif=$HCMG_SARIF" >> "$GITHUB_OUTPUT"
+          node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
+        else
+          node "$cli" "${args[@]}" --format text --fail-on "$HCMG_FAIL_ON"
+        fi
