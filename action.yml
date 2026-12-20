@@ -155,17 +155,7 @@ runs:
           node "$cli" "${args[@]}" --format github --fail-on none --quiet
         fi
         if [ -n "$HCMG_SARIF" ]; then
-          case "$HCMG_SARIF" in *
-          node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
-        else
-          node "$cli" "${args[@]}" --format text --fail-on "$HCMG_FAIL_ON"
-        fi
-\n'* | *
-          node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
-        else
-          node "$cli" "${args[@]}" --format text --fail-on "$HCMG_FAIL_ON"
-        fi
-\r'*) echo "::error::hcmguard: sarif must be a single file path"; exit 2 ;; esac
+          case "$HCMG_SARIF" in *$'\n'* | *$'\r'*) echo "::error::hcmguard: sarif must be a single file path"; exit 2 ;; esac
           echo "sarif=$HCMG_SARIF" >> "$GITHUB_OUTPUT"
           node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
         else
