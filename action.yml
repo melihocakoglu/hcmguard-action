@@ -41,7 +41,7 @@ inputs:
     default: 'false'
   version:
     description: hcmguard CLI version from npm
-    default: '0.3.8'
+    default: '0.3.9'
   token:
     description: Token for the pull request comment
     default: ${{ github.token }}
@@ -106,7 +106,7 @@ runs:
             if git fetch --no-tags --depth=1 origin "$HCMG_BASE_SHA" >/dev/null 2>&1 && git worktree add --detach "$base_dir" "$HCMG_BASE_SHA" >/dev/null 2>&1; then
               pr_base="$RUNNER_TEMP/hcmguard-base.json"
               if [ -e "$base_dir/$HCMG_PATH" ]; then
-                node "$cli" "$base_dir/$HCMG_PATH" "${common[@]}" --format json --write-baseline "$pr_base" --fail-on none --quiet >/dev/null || true
+                node "$cli" "$base_dir/$HCMG_PATH" "${common[@]}" --format json --write-baseline "$pr_base" --fail-on none --quiet --allow-incomplete >/dev/null || true
               fi
               # Nothing to scan in the target branch: every finding is new.
               [ -s "$pr_base" ] || echo '{"tool":"hcmguard","kind":"baseline","version":2,"keys":[],"items":[]}' > "$pr_base"
@@ -136,10 +136,11 @@ runs:
           [ "$HCMG_SUMMARY" = "true" ] && cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"
         fi
 
-        # One comment per pull request, found by its marker and updated on every push.
+        # One comment per pull request, found by its marker and updated on every push. Only a bot's comment
+        # counts: anyone can post a comment with the marker, and the action could not update theirs.
         if [ "$HCMG_COMMENT" = "true" ] && [ -n "$HCMG_PR" ] && [ -s "$summary_file" ]; then
           api="repos/$GITHUB_REPOSITORY/issues"
-          if id=$(gh api "$api/$HCMG_PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- hcmguard-summary -->")) | .id' 2>/dev/null | sed -n 1p); then
+          if id=$(gh api "$api/$HCMG_PR/comments" --paginate --jq '.[] | select(.user.type == "Bot" and (.body | startswith("<!-- hcmguard-summary -->"))) | .id' 2>/dev/null | sed -n 1p); then
             if [ -n "$id" ]; then
               gh api -X PATCH "$api/comments/$id" -F "body=@$summary_file" >/dev/null || echo "::warning::hcmguard: could not update the pull request comment"
             else
@@ -154,6 +155,17 @@ runs:
           node "$cli" "${args[@]}" --format github --fail-on none --quiet
         fi
         if [ -n "$HCMG_SARIF" ]; then
+          case "$HCMG_SARIF" in *
+          node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
+        else
+          node "$cli" "${args[@]}" --format text --fail-on "$HCMG_FAIL_ON"
+        fi
+\n'* | *
+          node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
+        else
+          node "$cli" "${args[@]}" --format text --fail-on "$HCMG_FAIL_ON"
+        fi
+\r'*) echo "::error::hcmguard: sarif must be a single file path"; exit 2 ;; esac
           echo "sarif=$HCMG_SARIF" >> "$GITHUB_OUTPUT"
           node "$cli" "${args[@]}" --format sarif --output "$HCMG_SARIF" --fail-on "$HCMG_FAIL_ON"
         else
