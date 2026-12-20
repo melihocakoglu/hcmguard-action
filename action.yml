@@ -36,6 +36,12 @@ inputs:
   comment:
     description: On pull requests, post the summary as a comment and update it on every push; needs "pull-requests write" permission (true or false)
     default: 'false'
+  allow-incomplete:
+    description: Do not fail when files were skipped (too large, broken ZIP) or the scan hit its size limit (true or false)
+    default: 'false'
+  version:
+    description: hcmguard CLI version from npm
+    default: '0.3.8'
   token:
     description: Token for the pull request comment
     default: ${{ github.token }}
@@ -54,9 +60,16 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Download hcmguard
+    # A fixed version from npm: npm checks the package against its published checksum.
+    - name: Install hcmguard
       shell: bash
-      run: curl -sSfL https://hcmguard.com/hcmguard.mjs -o "$RUNNER_TEMP/hcmguard.mjs"
+      env:
+        HCMG_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        [[ "$HCMG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::hcmguard: version must look like 1.2.3"; exit 2; }
+        npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/hcmguard-cli" "hcmguard@$HCMG_VERSION" >/dev/null
+        cp "$RUNNER_TEMP/hcmguard-cli/node_modules/hcmguard/dist/hcmguard.mjs" "$RUNNER_TEMP/hcmguard.mjs"
 
     # Inputs go through environment variables, never straight into the script (no script injection).
     - name: Scan
@@ -68,6 +81,7 @@ runs:
         HCMG_BASELINE: ${{ inputs.baseline }}
         HCMG_PROFILE: ${{ inputs.profile }}
         HCMG_LANG: ${{ inputs.lang }}
+        HCMG_ALLOW_INCOMPLETE: ${{ inputs.allow-incomplete }}
         HCMG_ANNOTATIONS: ${{ inputs.annotations }}
         HCMG_SARIF: ${{ inputs.sarif }}
         HCMG_SUMMARY: ${{ inputs.summary }}
@@ -82,6 +96,7 @@ runs:
         cli="$RUNNER_TEMP/hcmguard.mjs"
         common=(--lang "$HCMG_LANG")
         [ -n "$HCMG_PROFILE" ] && common+=(--profile "$HCMG_PROFILE")
+        [ "$HCMG_ALLOW_INCOMPLETE" = "true" ] && common+=(--allow-incomplete)
 
         # On a pull request, scan the target branch too: its findings are the baseline of the comparison.
         pr_base=""

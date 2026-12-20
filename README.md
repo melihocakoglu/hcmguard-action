@@ -63,18 +63,18 @@ Pull requests from forks get a read-only token: the comment is skipped with a wa
 shows the result. The checkout must keep its credentials (the default of `actions/checkout`) for the fetch
 of a private repository.
 
-The action downloads the latest `hcmguard.mjs` from hcmguard.com on every run. To pin a version,
-commit `hcmguard.mjs` to your repository and call it with `node` instead of using the action.
+The action installs a fixed hcmguard version from npm (input `version`, default `0.3.8`); npm checks the
+package against its published checksum. A scan that skipped files (too large, broken ZIP) fails with exit
+code 2 unless `allow-incomplete: true`.
 
 ## Without the action
 
 ```yaml
-      - run: curl -sSfO https://hcmguard.com/hcmguard.mjs
-      - run: node hcmguard.mjs src --format github --fail-on none --quiet
-      - run: node hcmguard.mjs src --format sarif --output hcmguard.sarif
+      - run: npx --yes hcmguard@0.3.8 src --format github --fail-on none --quiet
+      - run: npx --yes hcmguard@0.3.8 src --format sarif --output hcmguard.sarif
 ```
 
 ## License
 
-This action is under the MIT license. The scanner it downloads, `hcmguard.mjs`, is under
+This action is under the MIT license. The scanner it installs, the `hcmguard` npm package, is under
 [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0): free to use, also at work and in CI.
