@@ -7,7 +7,7 @@ branding:
 
 inputs:
   path:
-    description: Folder, .abap/.txt files or .zip to scan, relative to the repository root
+    description: Folder, .abap/.asddls/.txt files or .zip to scan, relative to the repository root
     default: .
   fail-on:
     description: Fail the job on findings of this level or worse (critical, high, medium, info, none)
@@ -41,7 +41,7 @@ inputs:
     default: 'false'
   version:
     description: hcmguard CLI version from npm
-    default: '0.3.13'
+    default: '0.3.14'
   token:
     description: Token for the pull request comment
     default: ${{ github.token }}
